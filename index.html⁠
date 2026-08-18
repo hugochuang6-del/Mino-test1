@@ -1,0 +1,1015 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import ReactDOM from 'react-dom/client';
+import { 
+  Home, 
+  CreditCard, 
+  PieChart as PieIcon, 
+  Target, 
+  Bot, 
+  Settings as SettingsIcon, 
+  Plus, 
+  TrendingUp, 
+  TrendingDown, 
+  Award, 
+  Flame, 
+  AlertTriangle, 
+  CheckCircle, 
+  Calendar, 
+  Trash2, 
+  Edit3, 
+  Pin, 
+  Sparkles,
+  ChevronRight,
+  X,
+  Check
+} from 'lucide-react';
+
+// --- INITIAL MOCK DATA ---
+const INITIAL_CATEGORIES = [
+  { id: 'cat-1', name: '餐飲', icon: '🍔', color: '#FF6B6B' },
+  { id: 'cat-2', name: '交通', icon: '🚇', color: '#4D96FF' },
+  { id: 'cat-3', name: '購物', icon: '🛍️', color: '#6BCB77' },
+  { id: 'cat-4', name: '娛樂', icon: '🎮', color: '#9D4EDD' },
+  { id: 'cat-5', name: '教育', icon: '📚', color: '#FFD93D' },
+  { id: 'cat-6', name: '居住', icon: '🏠', color: '#FF922B' },
+  { id: 'cat-7', name: '醫療', icon: '💊', color: '#20C997' },
+  { id: 'cat-8', name: '其他', icon: '📦', color: '#868E96' },
+];
+
+const INITIAL_INCOME_CATEGORIES = [
+  { id: 'inc-1', name: '薪資', icon: '💰', color: '#28a745' },
+  { id: 'inc-2', name: '零用錢', icon: '💵', color: '#17a2b8' },
+  { id: 'inc-3', name: '獎金', icon: '🏆', color: '#ffc107' },
+  { id: 'inc-4', name: '其他', icon: '📥', color: '#6c757d' },
+];
+
+const INITIAL_TRANSACTIONS = [
+  {
+    id: 'tx-1',
+    type: 'income',
+    amount: 38000,
+    category: '薪資',
+    account: '主要帳戶',
+    date: '2026-08-01',
+    note: '八月份薪資',
+    purpose: 'Living',
+    important: false,
+    createdAt: '2026-08-01T09:00:00Z',
+    updatedAt: '2026-08-01T09:00:00Z'
+  },
+  {
+    id: 'tx-2',
+    type: 'expense',
+    amount: 8000,
+    category: '居住',
+    account: '主要帳戶',
+    date: '2026-08-02',
+    note: '八月份房租',
+    purpose: 'Rent',
+    important: true,
+    createdAt: '2026-08-02T10:00:00Z',
+    updatedAt: '2026-08-02T10:00:00Z'
+  },
+  {
+    id: 'tx-3',
+    type: 'expense',
+    amount: 150,
+    category: '餐飲',
+    account: '現金',
+    date: '2026-08-18',
+    note: '早午餐',
+    purpose: 'Living',
+    important: false,
+    createdAt: '2026-08-18T08:30:00Z',
+    updatedAt: '2026-08-18T08:30:00Z'
+  },
+  {
+    id: 'tx-4',
+    type: 'expense',
+    amount: 45,
+    category: '交通',
+    account: '悠遊卡',
+    date: '2026-08-18',
+    note: '捷運通勤',
+    purpose: 'Living',
+    important: false,
+    createdAt: '2026-08-18T09:15:00Z',
+    updatedAt: '2026-08-18T09:15:00Z'
+  }
+];
+
+const INITIAL_GOALS = [
+  {
+    id: 'goal-1',
+    name: '日本東京之旅',
+    targetAmount: 30000,
+    currentAmount: 12000,
+    deadline: '2026-12-31',
+    priority: 'High',
+    monthlySaving: 5000
+  },
+  {
+    id: 'goal-2',
+    name: '緊急預備金',
+    targetAmount: 100000,
+    currentAmount: 45000,
+    deadline: '2027-06-30',
+    priority: 'Medium',
+    monthlySaving: 8000
+  }
+];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [selectedTxForView, setSelectedTxForView] = useState(null);
+
+  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+  const [incomeCategories, setIncomeCategories] = useState(INITIAL_INCOME_CATEGORIES);
+  const [goals, setGoals] = useState(INITIAL_GOALS);
+
+  const [rules, setRules] = useState({
+    rewardPct: 30,
+    savingsPct: 50,
+    carryOverPct: 20
+  });
+
+  const [rewardWallet, setRewardWallet] = useState({
+    balance: 450,
+    history: [
+      { date: '2026-08-17', amount: 30 },
+      { date: '2026-08-16', amount: 50 },
+      { date: '2026-08-15', amount: 40 }
+    ]
+  });
+
+  const [gamification, setGamification] = useState({
+    xp: 320,
+    level: 4,
+    streak: 7
+  });
+
+  const [nlpInput, setNlpInput] = useState('');
+  const [nlpParsed, setNlpParsed] = useState(null);
+
+  const totalIncome = useMemo(() => {
+    return transactions
+      .filter(t => t.type === 'income')
+      .reduce((sum, t) => sum + t.amount, 0);
+  }, [transactions]);
+
+  const totalExpense = useMemo(() => {
+    return transactions
+      .filter(t => t.type === 'expense')
+      .reduce((sum, t) => sum + t.amount, 0);
+  }, [transactions]);
+
+  const availableBalance = totalIncome - totalExpense;
+
+  const remainingDays = 13;
+  const remainingAllocatedMoney = Math.max(0, availableBalance);
+  const dailyBudget = remainingDays > 0 ? Math.round(remainingAllocatedMoney / remainingDays) : 0;
+
+  const todayStr = '2026-08-18';
+  const todaySpending = useMemo(() => {
+    return transactions
+      .filter(t => t.type === 'expense' && t.date === todayStr)
+      .reduce((sum, t) => sum + t.amount, 0);
+  }, [transactions]);
+
+  const todayRemaining = dailyBudget - todaySpending;
+
+  const importantExpenses = useMemo(() => {
+    return transactions.filter(t => t.important && t.type === 'expense');
+  }, [transactions]);
+
+  const handleAddTransaction = (newTx) => {
+    const tx = {
+      id: 'tx-' + Date.now(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      ...newTx
+    };
+    setTransactions([tx, ...transactions]);
+    setGamification(prev => ({ ...prev, xp: prev.xp + 10 }));
+    setShowAddModal(false);
+  };
+
+  const handleDeleteTransaction = (id) => {
+    setTransactions(transactions.filter(t => t.id !== id));
+    setSelectedTxForView(null);
+  };
+
+  const handleTogglePin = (id) => {
+    setTransactions(transactions.map(t => {
+      if (t.id === id) {
+        return { ...t, important: !t.important };
+      }
+      return t;
+    }));
+  };
+
+  const handleNlpParse = (text) => {
+    const parts = text.trim().split(' ');
+    const name = parts[0] || '消費';
+    const amount = Number(parts[1]) || 100;
+    setNlpParsed({
+      type: 'expense',
+      amount: amount,
+      category: '餐飲',
+      account: '主要帳戶',
+      date: todayStr,
+      note: name,
+      purpose: 'Living',
+      important: false
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FA] text-[#212529] font-sans pb-24 max-w-md mx-auto relative shadow-2xl overflow-hidden flex flex-col border border-gray-100">
+      
+      <header className="px-6 pt-6 pb-4 flex justify-between items-center bg-white border-b border-gray-100 sticky top-0 z-20">
+        <div>
+          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Smart Finance</span>
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight">個人理財管理</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+            <Flame className="w-4 h-4 text-amber-500 mr-1" />
+            <span className="text-xs font-bold text-amber-700">{gamification.streak} 天</span>
+          </div>
+          <button 
+            onClick={() => setShowSettingsModal(true)}
+            className="p-2 rounded-full hover:bg-gray-100 transition text-gray-600"
+          >
+            <SettingsIcon className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto">
+        {activeTab === 'home' && (
+          <HomeView 
+            availableBalance={availableBalance}
+            totalExpense={totalExpense}
+            dailyBudget={dailyBudget}
+            todayRemaining={todayRemaining}
+            importantExpenses={importantExpenses}
+            rewardWallet={rewardWallet}
+            goals={goals}
+            onOpenAdd={() => setShowAddModal(true)}
+            onSelectTx={setSelectedTxForView}
+            categories={categories}
+          />
+        )}
+
+        {activeTab === 'transactions' && (
+          <TransactionsView 
+            transactions={transactions}
+            categories={categories}
+            onDelete={handleDeleteTransaction}
+            onTogglePin={handleTogglePin}
+            onOpenAdd={() => setShowAddModal(true)}
+            onSelectTx={setSelectedTxForView}
+          />
+        )}
+
+        {activeTab === 'analysis' && (
+          <AnalysisView 
+            transactions={transactions}
+            categories={categories}
+            totalExpense={totalExpense}
+            totalIncome={totalIncome}
+          />
+        )}
+
+        {activeTab === 'goals' && (
+          <GoalsView 
+            goals={goals}
+            setGoals={setGoals}
+          />
+        )}
+
+        {activeTab === 'aicoach' && (
+          <AiCoachView 
+            transactions={transactions}
+            availableBalance={availableBalance}
+            dailyBudget={dailyBudget}
+            totalExpense={totalExpense}
+          />
+        )}
+      </main>
+
+      <nav className="absolute bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-gray-200 px-4 py-2 flex justify-around items-center z-30">
+        <NavItem icon={<Home className="w-5 h-5" />} label="首頁" active={activeTab === 'home'} onClick={() => setActiveTab('home')} />
+        <NavItem icon={<CreditCard className="w-5 h-5" />} label="明細" active={activeTab === 'transactions'} onClick={() => setActiveTab('transactions')} />
+        
+        <button 
+          onClick={() => setShowAddModal(true)}
+          className="bg-black text-white p-3 rounded-full shadow-lg hover:scale-105 active:scale-95 transition flex items-center justify-center -mt-6 border-4 border-[#F8F9FA]"
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+
+        <NavItem icon={<PieIcon className="w-5 h-5" />} label="分析" active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')} />
+        <NavItem icon={<Target className="w-5 h-5" />} label="目標" active={activeTab === 'goals'} onClick={() => setActiveTab('goals')} />
+        <NavItem icon={<Bot className="w-5 h-5" />} label="AI 教練" active={activeTab === 'aicoach'} onClick={() => setActiveTab('aicoach')} />
+      </nav>
+
+      {showAddModal && (
+        <AddTransactionModal 
+          categories={categories}
+          incomeCategories={incomeCategories}
+          onClose={() => setShowAddModal(false)}
+          onAdd={handleAddTransaction}
+          nlpInput={nlpInput}
+          setNlpInput={setNlpInput}
+          nlpParsed={nlpParsed}
+          setNlpParsed={setNlpParsed}
+          onNlpParse={handleNlpParse}
+        />
+      )}
+
+      {selectedTxForView && (
+        <TransactionDetailModal 
+          tx={selectedTxForView}
+          onClose={() => setSelectedTxForView(null)}
+          onDelete={handleDeleteTransaction}
+          onTogglePin={handleTogglePin}
+        />
+      )}
+
+      {showSettingsModal && (
+        <SettingsModal 
+          rules={rules}
+          setRules={setRules}
+          gamification={gamification}
+          onClose={() => setShowSettingsModal(false)}
+        />
+      )}
+
+    </div>
+  );
+}
+
+function NavItem({ icon, label, active, onClick }) {
+  return (
+    <button 
+      onClick={onClick}
+      className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition ${active ? 'text-black font-semibold' : 'text-gray-400 hover:text-gray-600'}`}
+    >
+      {icon}
+      <span className="text-[10px] mt-1">{label}</span>
+    </button>
+  );
+}
+
+function HomeView({ 
+  availableBalance, 
+  totalExpense, 
+  dailyBudget, 
+  todayRemaining, 
+  importantExpenses, 
+  rewardWallet, 
+  goals,
+  onOpenAdd,
+  onSelectTx,
+  categories
+}) {
+  return (
+    <div className="p-6 space-y-6">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
+          <span className="text-xs font-medium text-gray-400">目前可用資金 (Balance)</span>
+          <div className="mt-3">
+            <span className="text-2xl font-bold tracking-tight text-emerald-600">
+              NT$ {availableBalance.toLocaleString()}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between">
+          <span className="text-xs font-medium text-gray-400">本月總支出 (Spending)</span>
+          <div className="mt-3">
+            <span className="text-2xl font-bold tracking-tight text-rose-500">
+              − NT$ {totalExpense.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-gradient-to-br from-gray-900 to-gray-800 text-white p-6 rounded-3xl shadow-xl relative overflow-hidden">
+        <div className="absolute right-[-20px] bottom-[-20px] opacity-10">
+          <Sparkles className="w-36 h-36" />
+        </div>
+        <div className="flex justify-between items-start">
+          <div>
+            <span className="text-xs text-gray-400 uppercase tracking-widest">Today's Budget</span>
+            <h3 className="text-3xl font-extrabold mt-1">NT$ {dailyBudget}</h3>
+          </div>
+          <div className="text-right">
+            <span className="text-xs text-gray-400 uppercase tracking-widest">今日剩餘</span>
+            <p className={`text-xl font-bold mt-1 ${todayRemaining >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              NT$ {todayRemaining}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 pt-4 border-t border-gray-700/50 flex justify-between items-center text-xs text-gray-300">
+          <span>動態預算引擎運作中</span>
+          <span className="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-medium">狀態：正常 (GREEN)</span>
+        </div>
+      </div>
+
+      {importantExpenses.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex justify-between items-center">
+            <h4 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
+              <Pin className="w-4 h-4 text-amber-500" /> 釘選重要支出
+            </h4>
+          </div>
+          <div className="space-y-2">
+            {importantExpenses.map(item => (
+              <div 
+                key={item.id} 
+                onClick={() => onSelectTx(item)}
+                className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center cursor-pointer hover:border-gray-200 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+                    📌
+                  </div>
+                  <div>
+                    <h5 className="font-semibold text-gray-900 text-sm">{item.note || item.category}</h5>
+                    <span className="text-xs text-gray-400">{item.date} · {item.purpose}</span>
+                  </div>
+                </div>
+                <span className="font-bold text-rose-500">− NT$ {item.amount.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+            <Award className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-xs text-gray-400">自律獎勵錢包 (Reward Wallet)</h4>
+            <span className="text-lg font-bold text-purple-600">NT$ {rewardWallet.balance}</span>
+          </div>
+        </div>
+        <button 
+          onClick={() => alert('您可以隨時使用獎勵錢包金額進行自我犒賞！')}
+          className="text-xs bg-purple-50 text-purple-700 font-semibold px-3 py-1.5 rounded-xl hover:bg-purple-100 transition"
+        >
+          查看明細
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex justify-between items-center">
+          <h4 className="text-sm font-bold text-gray-800">財務目標進度</h4>
+        </div>
+        {goals.map(g => {
+          const pct = Math.round((g.currentAmount / g.targetAmount) * 100);
+          return (
+            <div key={g.id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="font-semibold text-gray-900">{g.name}</span>
+                <span className="text-gray-500 font-medium">{g.currentAmount.toLocaleString()} / {g.targetAmount.toLocaleString()} ({pct}%)</span>
+              </div>
+              <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                <div className="bg-black h-full rounded-full transition-all duration-500" style={{ width: `${pct}%` }}></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-2xl flex gap-3 items-start">
+        <Bot className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+        <div className="text-xs text-blue-900 leading-relaxed">
+          <span className="font-bold block mb-0.5">AI 財務教練提示</span>
+          「您本週的餐飲支出控制得宜，預計月底可達成 50% 儲蓄目標，繼續保持！」
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TransactionsView({ transactions, categories, onDelete, onTogglePin, onOpenAdd, onSelectTx }) {
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h3 className="text-lg font-bold text-gray-900">所有交易明細</h3>
+        <button 
+          onClick={onOpenAdd}
+          className="bg-black text-white text-xs px-3 py-2 rounded-xl font-medium flex items-center gap-1 shadow-sm hover:bg-gray-800 transition"
+        >
+          <Plus className="w-4 h-4" /> 新增交易
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        {transactions.map(t => {
+          const isIncome = t.type === 'income';
+          return (
+            <div 
+              key={t.id}
+              onClick={() => onSelectTx(t)}
+              className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex justify-between items-center cursor-pointer hover:border-gray-200 transition"
+            >
+              <div className="flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg ${isIncome ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-50 text-gray-700'}`}>
+                  {isIncome ? '💰' : '🏷️'}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h5 className="font-semibold text-gray-900 text-sm">{t.note || t.category}</h5>
+                    {t.important && <span className="text-amber-500 text-xs">📌</span>}
+                  </div>
+                  <span className="text-xs text-gray-400">{t.date} · {t.category} · {t.account}</span>
+                </div>
+              </div>
+              <span className={`font-bold text-sm ${isIncome ? 'text-emerald-600' : 'text-gray-900'}`}>
+                {isIncome ? '+' : '−'} NT$ {t.amount.toLocaleString()}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function AnalysisView({ transactions, categories, totalExpense, totalIncome }) {
+  return (
+    <div className="p-6 space-y-6">
+      <h3 className="text-lg font-bold text-gray-900">財務分析與視覺化</h3>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+          <span className="text-xs text-gray-400">總收入</span>
+          <h4 className="text-xl font-bold text-emerald-600 mt-1">NT$ {totalIncome.toLocaleString()}</h4>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+          <span className="text-xs text-gray-400">總支出</span>
+          <h4 className="text-xl font-bold text-rose-500 mt-1">NT$ {totalExpense.toLocaleString()}</h4>
+        </div>
+      </div>
+
+      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+        <h4 className="text-sm font-bold text-gray-800">支出分類佔比</h4>
+        <div className="space-y-3">
+          {categories.slice(0, 4).map((cat, idx) => {
+            const percentages = [45, 25, 20, 10];
+            const p = percentages[idx];
+            return (
+              <div key={cat.id} className="space-y-1">
+                <div className="flex justify-between text-xs font-medium">
+                  <span className="flex items-center gap-1.5">{cat.icon} {cat.name}</span>
+                  <span>{p}%</span>
+                </div>
+                <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${p}%`, backgroundColor: cat.color }}></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-2">
+        <h4 className="text-sm font-bold text-gray-800">本期 vs 上期比較</h4>
+        <div className="flex justify-between items-center text-sm py-2 border-b border-gray-50">
+          <span className="text-gray-500">本月支出</span>
+          <span className="font-bold">NT$ {totalExpense.toLocaleString()}</span>
+        </div>
+        <div className="flex justify-between items-center text-sm py-2">
+          <span className="text-gray-500">上月同期</span>
+          <span className="font-bold text-emerald-600">− 21.8% 📉</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GoalsView({ goals, setGoals }) {
+  const [showAddGoal, setShowAddGoal] = useState(false);
+  const [newGoalName, setNewGoalName] = useState('');
+  const [newGoalTarget, setNewGoalTarget] = useState('');
+
+  const handleCreateGoal = (e) => {
+    e.preventDefault();
+    if (!newGoalName || !newGoalTarget) return;
+    const goal = {
+      id: 'goal-' + Date.now(),
+      name: newGoalName,
+      targetAmount: Number(newGoalTarget),
+      currentAmount: 0,
+      deadline: '2026-12-31',
+      priority: 'High',
+      monthlySaving: 3000
+    };
+    setGoals([...goals, goal]);
+    setNewGoalName('');
+    setNewGoalTarget('');
+    setShowAddGoal(false);
+  };
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h3 className="text-lg font-bold text-gray-900">財務目標 Goals</h3>
+        <button 
+          onClick={() => setShowAddGoal(true)}
+          className="bg-black text-white text-xs px-3 py-2 rounded-xl font-medium flex items-center gap-1 shadow-sm hover:bg-gray-800 transition"
+        >
+          <Plus className="w-4 h-4" /> 新增目標
+        </button>
+      </div>
+
+      {showAddGoal && (
+        <form onSubmit={handleCreateGoal} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+          <h4 className="text-sm font-bold text-gray-800">建立新目標</h4>
+          <input 
+            type="text" 
+            placeholder="目標名稱 (例如：買新筆電)" 
+            value={newGoalName} 
+            onChange={e => setNewGoalName(e.target.value)}
+            className="w-full p-3 bg-gray-50 rounded-xl text-sm border border-gray-200 outline-none"
+          />
+          <input 
+            type="number" 
+            placeholder="目標金額 (NT$)" 
+            value={newGoalTarget} 
+            onChange={e => setNewGoalTarget(e.target.value)}
+            className="w-full p-3 bg-gray-50 rounded-xl text-sm border border-gray-200 outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowAddGoal(false)} className="px-3 py-1.5 text-xs text-gray-500 font-medium">取消</button>
+            <button type="submit" className="px-4 py-1.5 bg-black text-white text-xs rounded-xl font-medium">儲存</button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-4">
+        {goals.map(g => {
+          const pct = Math.round((g.currentAmount / g.targetAmount) * 100);
+          return (
+            <div key={g.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="font-bold text-gray-900 text-sm">{g.name}</h4>
+                  <span className="text-xs text-gray-400">截止日期：{g.deadline}</span>
+                </div>
+                <span className="text-xs bg-gray-100 px-2.5 py-1 rounded-full font-semibold">{g.priority}</span>
+              </div>
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs font-semibold">
+                  <span>進度</span>
+                  <span>NT$ {g.currentAmount.toLocaleString()} / {g.targetAmount.toLocaleString()} ({pct}%)</span>
+                </div>
+                <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                  <div className="bg-emerald-500 h-full rounded-full transition-all duration-500" style={{ width: `${pct}%` }}></div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function AiCoachView({ transactions, availableBalance, dailyBudget, totalExpense }) {
+  const [messages, setMessages] = useState([
+    { role: 'ai', text: '您好！我是您的 AI 財務教練。我可以根據您的實際消費數據協助分析預算、提供精準建議。請問今天有什麼我可以幫忙的嗎？' }
+  ]);
+  const [input, setInput] = useState('');
+
+  const handleSend = () => {
+    if (!input.trim()) return;
+    const userMsg = input;
+    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
+    setInput('');
+
+    setTimeout(() => {
+      let aiReply = '根據您的財務記錄，目前資金狀況維持在健康範圍。';
+      if (userMsg.includes('花太多') || userMsg.includes('花')) {
+        aiReply = `【分析】您本月總支出為 NT$ ${totalExpense.toLocaleString()}。\n【原因】餐飲與日常固定開銷佔比約 65%。\n【建議】建議未來 5 天將每日開銷控制在 NT$ ${dailyBudget} 以下，即可穩健達成月底目標！`;
+      } else if (userMsg.includes('月底') || userMsg.includes('剩')) {
+        aiReply = `依目前可用資金 NT$ ${availableBalance.toLocaleString()} 與剩餘天數計算，您每天可安心使用 NT$ ${dailyBudget}。請繼續保持！`;
+      }
+      setMessages(prev => [...prev, { role: 'ai', text: aiReply }]);
+    }, 600);
+  };
+
+  return (
+    <div className="p-6 flex flex-col h-[calc(100vh-130px)] justify-between">
+      <div className="space-y-4 overflow-y-auto flex-1 pr-1">
+        <div className="bg-white p-4 rounded-2xl border border-blue-100 bg-blue-50/30 flex gap-3">
+          <Bot className="w-6 h-6 text-blue-600 shrink-0" />
+          <div className="text-xs text-blue-900 leading-relaxed">
+            <span className="font-bold block mb-1">智慧財務教練 (AI Coach)</span>
+            資料已同步更新。您可以點選下方常用問題或直接詢問。
+          </div>
+        </div>
+
+        {messages.map((m, idx) => (
+          <div key={idx} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed whitespace-pre-line shadow-sm ${m.role === 'user' ? 'bg-black text-white rounded-br-none' : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'}`}>
+              {m.text}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="pt-4 border-t border-gray-100">
+        <div className="flex gap-2">
+          <input 
+            type="text" 
+            placeholder="例如：我最近花太多嗎？" 
+            value={input} 
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && handleSend()}
+            className="flex-1 bg-white p-3 rounded-xl text-xs border border-gray-200 outline-none focus:border-black transition"
+          />
+          <button 
+            onClick={handleSend}
+            className="bg-black text-white px-4 py-3 rounded-xl text-xs font-semibold hover:bg-gray-800 transition"
+          >
+            發送
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddTransactionModal({ 
+  categories, 
+  incomeCategories, 
+  onClose, 
+  onAdd, 
+  nlpInput, 
+  setNlpInput, 
+  nlpParsed, 
+  setNlpParsed, 
+  onNlpParse 
+}) {
+  const [type, setType] = useState('expense');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState(categories[0].name);
+  const [note, setNote] = useState('');
+  const [purpose, setPurpose] = useState('Living');
+  const [important, setImportant] = useState(false);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!amount || isNaN(amount)) return;
+    onAdd({
+      type,
+      amount: Number(amount),
+      category,
+      account: '主要帳戶',
+      date: '2026-08-18',
+      note,
+      purpose,
+      important
+    });
+  };
+
+  const handleNlpConfirm = () => {
+    if (!nlpParsed) return;
+    onAdd(nlpParsed);
+    setNlpParsed(null);
+    setNlpInput('');
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-5 animate-in slide-in-from-bottom duration-300 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center">
+          <h3 className="font-bold text-gray-900 text-base">快速新增交易</h3>
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-black"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-2">
+          <span className="text-xs font-bold text-gray-700 flex items-center gap-1">
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" /> 自然語言智慧記帳
+          </span>
+          <div className="flex gap-2">
+            <input 
+              type="text" 
+              placeholder="例如：午餐 120 或 咖啡 65" 
+              value={nlpInput} 
+              onChange={e => setNlpInput(e.target.value)}
+              className="flex-1 bg-white p-2.5 rounded-xl text-xs border border-gray-200 outline-none"
+            />
+            <button 
+              type="button" 
+              onClick={() => onNlpParse(nlpInput)}
+              className="bg-gray-900 text-white text-xs px-3 py-2 rounded-xl font-medium"
+            >
+              解析
+            </button>
+          </div>
+
+          {nlpParsed && (
+            <div className="bg-white p-3 rounded-xl border border-amber-200 space-y-2 mt-2">
+              <span className="text-[10px] text-amber-600 font-bold block">AI 解析結果（請確認後寫入）：</span>
+              <div className="text-xs text-gray-800">
+                項目：<span className="font-semibold">{nlpParsed.note}</span> |金額：<span className="font-semibold text-rose-500">NT$ {nlpParsed.amount}</span> |分類：{nlpParsed.category}
+              </div>
+              <button 
+                type="button" 
+                onClick={handleNlpConfirm}
+                className="w-full bg-emerald-600 text-white text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1"
+              >
+                <Check className="w-3.5 h-3.5" /> 確認並寫入資料庫
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex bg-gray-100 p-1 rounded-xl">
+          <button 
+            type="button" 
+            onClick={() => setType('expense')}
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition ${type === 'expense' ? 'bg-white shadow-sm text-black' : 'text-gray-500'}`}
+          >
+            支出 (Expense)
+          </button>
+          <button 
+            type="button" 
+            onClick={() => setType('income')}
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition ${type === 'income' ? 'bg-white shadow-sm text-emerald-600' : 'text-gray-500'}`}
+          >
+            收入 (Income)
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            金額 (Amount)
+            <input 
+              type="number" 
+              required
+              placeholder="0" 
+              value={amount} 
+              onChange={e => setAmount(e.target.value)}
+              className="w-full mt-1 p-3 bg-gray-50 rounded-xl text-lg font-bold border border-gray-200 outline-none focus:border-black"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-gray-500">分類 (Category)</label>
+            <select 
+              value={category} 
+              onChange={e => setCategory(e.target.value)}
+              className="w-full mt-1 p-3 bg-gray-50 rounded-xl text-xs border border-gray-200 outline-none"
+            >
+              {(type === 'expense' ? categories : incomeCategories).map(c => (
+                <option key={c.id} value={c.name}>{c.icon} {c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-gray-500">備忘錄 (Note)</label>
+            <input 
+              type="text" 
+              placeholder="例如：跟朋友聚餐" 
+              value={note} 
+              onChange={e => setNote(e.target.value)}
+              className="w-full mt-1 p-3 bg-gray-50 rounded-xl text-xs border border-gray-200 outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <input 
+              type="checkbox" 
+              id="importantCheck" 
+              checked={important} 
+              onChange={e => setImportant(e.target.checked)}
+              className="w-4 h-4 rounded text-black accent-black"
+            />
+            <label htmlFor="importantCheck" className="text-xs font-medium text-gray-700">設為重要釘選支出 (Important / Pinned)</label>
+          </div>
+
+          <button 
+            type="submit" 
+            className="w-full py-3.5 bg-black text-white text-xs font-bold rounded-2xl hover:bg-gray-800 transition shadow-md"
+          >
+            Save (儲存交易)
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function TransactionDetailModal({ tx, onClose, onDelete, onTogglePin }) {
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4 animate-in zoom-in-95 duration-200">
+        <div className="flex justify-between items-center">
+          <h3 className="font-bold text-gray-900 text-base">交易詳細資訊</h3>
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-black"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="bg-gray-50 p-4 rounded-2xl space-y-3 text-xs">
+          <div className="flex justify-between"><span className="text-gray-400">類型</span><span className="font-semibold">{tx.type === 'income' ? '收入' : '支出'}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">金額</span><span className="font-bold text-sm">NT$ {tx.amount.toLocaleString()}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">分類</span><span className="font-semibold">{tx.category}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">帳戶</span><span className="font-semibold">{tx.account}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">日期</span><span className="font-semibold">{tx.date}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">用途</span><span className="font-semibold">{tx.purpose}</span></div>
+          <div className="flex justify-between"><span className="text-gray-400">備忘</span><span className="font-semibold">{tx.note || '無'}</span></div>
+        </div>
+
+        <div className="flex gap-2 pt-2">
+          <button 
+            onClick={() => { onTogglePin(tx.id); onClose(); }}
+            className="flex-1 bg-amber-50 text-amber-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-amber-100 transition"
+          >
+            {tx.important ? '取消釘選' : '📌 設為重要'}
+          </button>
+          <button 
+            onClick={() => { if(confirm('確定要刪除此筆交易嗎？')) onDelete(tx.id); }}
+            className="flex-1 bg-rose-50 text-rose-600 py-2.5 rounded-xl text-xs font-semibold hover:bg-rose-100 transition"
+          >
+            刪除交易
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsModal({ rules, setRules, gamification, onClose }) {
+  const [rew, setRew] = useState(rules.rewardPct);
+  const [sav, setSav] = useState(rules.savingsPct);
+  const [car, setCar] = useState(rules.carryOverPct);
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    if (rew + sav + car !== 100) {
+      alert('三者總和必須等於 100%！');
+      return;
+    }
+    setRules({ rewardPct: rew, savingsPct: sav, carryOverPct: car });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-white w-full max-w-sm rounded-3xl p-6 space-y-5">
+        <div className="flex justify-between items-center">
+          <h3 className="font-bold text-gray-900 text-base">資金分配規則與設定</h3>
+          <button onClick={onClose} className="p-2 text-gray-400 hover:text-black"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="bg-gray-50 p-4 rounded-2xl space-y-2 text-xs">
+          <span className="font-bold text-gray-700 block">遊戲化狀態</span>
+          <div>目前等級：Level {gamification.level}</div>
+          <div>累積 XP：{gamification.xp} XP</div>
+          <div>連續打卡：{gamification.streak} 天</div>
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-4 text-xs">
+          <span className="font-bold text-gray-700 block">預算結餘分配比例 (總和需為 100%)</span>
+          <div>
+            <label className="text-gray-500">Reward 獎勵比例 (%)</label>
+            <input type="number" value={rew} onChange={e => setRew(Number(e.target.value))} className="w-full mt-1 p-2.5 bg-gray-50 rounded-xl border border-gray-200 outline-none" />
+          </div>
+          <div>
+            <label className="text-gray-500">Savings 儲蓄比例 (%)</label>
+            <input type="number" value={sav} onChange={e => setSav(Number(e.target.value))} className="w-full mt-1 p-2.5 bg-gray-50 rounded-xl border border-gray-200 outline-none" />
+          </div>
+          <div>
+            <label className="text-gray-500">Carry Over 結轉比例 (%)</label>
+            <input type="number" value={car} onChange={e => setCar(Number(e.target.value))} className="w-full mt-1 p-2.5 bg-gray-50 rounded-xl border border-gray-200 outline-none" />
+          </div>
+
+          <button type="submit" className="w-full py-3 bg-black text-white rounded-xl font-bold hover:bg-gray-800 transition">
+            儲存規則設定
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// --- Mount to DOM ---
+const rootElement = document.getElementById('root');
+if (rootElement) {
+  const root = ReactDOM.createRoot(rootElement);
+  root.render(<App />);
+}
+
